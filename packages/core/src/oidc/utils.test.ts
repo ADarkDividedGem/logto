@@ -1,5 +1,6 @@
 /* eslint-disable max-lines -- The OIDC utility cases share the mocks set up in this file. */
 import {
+  ApplicationAuthMethod,
   ApplicationType,
   AuthenticationContextMode,
   CustomClientMetadataKey,
@@ -62,6 +63,56 @@ describe('getConstantClientMetadata()', () => {
       grant_types: [GrantType.ClientCredentials],
       token_endpoint_auth_method: 'client_secret_basic',
       response_types: [],
+    });
+  });
+
+  describe('application authentication', () => {
+    const applicationJwks = {
+      keys: [{ kty: 'EC' as const, crv: 'P-256' as const, x: 'x', y: 'y', kid: 'key-1' }],
+    };
+    const keyOptions = {
+      applicationAuthMethod: ApplicationAuthMethod.PrivateKeyJwt,
+      applicationJwks,
+      pushedAuthorizationRequired: true,
+    };
+
+    it.each([ApplicationType.Traditional, ApplicationType.MachineToMachine])(
+      'should use the keys of a %s application that asks for private_key_jwt',
+      (type) => {
+        expect(getConstantClientMetadata(mockEnvSet, type, keyOptions)).toMatchObject({
+          token_endpoint_auth_method: 'private_key_jwt',
+          jwks: applicationJwks,
+          require_pushed_authorization_requests: true,
+        });
+      }
+    );
+
+    it.each([ApplicationType.SPA, ApplicationType.Native])(
+      'should keep a %s application a public client',
+      (type) => {
+        const metadata = getConstantClientMetadata(mockEnvSet, type, keyOptions);
+        expect(metadata.token_endpoint_auth_method).toBe('none');
+        expect(metadata.jwks).toBeUndefined();
+      }
+    );
+
+    it('should not register keys or require pushed requests by default', () => {
+      const metadata = getConstantClientMetadata(mockEnvSet, ApplicationType.Traditional, {
+        applicationJwks,
+      });
+      expect(metadata.jwks).toBeUndefined();
+      expect(metadata.require_pushed_authorization_requests).toBeUndefined();
+    });
+
+    it('should refuse a private key', () => {
+      expect(() => {
+        validateCustomClientMetadata(CustomClientMetadataKey.ApplicationJwks, {
+          keys: [{ ...applicationJwks.keys[0], d: 'private' }],
+        });
+      }).toThrow();
+      expect(() => {
+        validateCustomClientMetadata(CustomClientMetadataKey.ApplicationJwks, applicationJwks);
+      }).not.toThrow();
     });
   });
 
