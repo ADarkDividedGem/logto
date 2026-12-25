@@ -15,6 +15,7 @@ import useRegistrationDeniedErrorHandler from './use-registration-denied-error-h
 import useRequiredProfileErrorHandler, {
   type Options as UseRequiredProfileErrorHandlerOptions,
 } from './use-required-profile-error-handler';
+import useSocialEmailVerificationErrorHandler from './use-social-email-verification-error-handler';
 import useStepUpContext from './use-step-up-context';
 import useStepUpErrorHandler from './use-step-up-error-handler';
 import useTrustedDeviceOptInErrorHandler from './use-trusted-device-opt-in-error-handler';
@@ -55,6 +56,8 @@ const useSubmitInteractionErrorHandler = (
   });
   const passkeySignInErrorHandler = useMissingPasskeyErrorHandler(interactionEvent);
   const trustedDeviceOptInErrorHandler = useTrustedDeviceOptInErrorHandler(interactionEvent);
+  const socialEmailVerificationErrorHandler =
+    useSocialEmailVerificationErrorHandler(interactionEvent);
   const { isPureStepUp } = useStepUpContext();
   const stepUpErrorHandlers = useStepUpErrorHandler();
 
@@ -69,6 +72,7 @@ const useSubmitInteractionErrorHandler = (
             ...registrationDeniedErrorHandler,
             ...cond(passkeySignInErrorHandler),
             ...trustedDeviceOptInErrorHandler,
+            ...socialEmailVerificationErrorHandler,
           }),
       /**
        * A sign-in with requested ACR needs a first factor the user can verify. The error is only a
@@ -88,6 +92,7 @@ const useSubmitInteractionErrorHandler = (
       passkeySignInErrorHandler,
       registrationDeniedErrorHandler,
       requiredProfileErrorHandler,
+      socialEmailVerificationErrorHandler,
       stepUpErrorHandlers,
       trustedDeviceOptInErrorHandler,
     ]

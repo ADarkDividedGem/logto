@@ -73,6 +73,8 @@ const session = {
   },
   sso_enabled: 'Single sign on is enabled for this given email. Please sign in with SSO.',
   captcha_required: 'Captcha is required.',
+  social_email_verification_required:
+    'Verify the email address of the social account with a code first.',
   captcha_failed: 'Captcha verification failed.',
   email_blocklist: {
     disposable_email_validation_failed: 'Email address validation failed.',

@@ -60,6 +60,14 @@ export const socialAccountNotExistErrorDataGuard = s.object({
   }),
 });
 
+/** What `session.social_email_verification_required` carries, and the page it leads to. */
+export const socialEmailVerificationErrorDataGuard = s.object({ email: s.string() });
+
+export const socialEmailVerificationStateGuard = s.type({
+  email: s.string(),
+  interactionEvent: s.enums([InteractionEvent.SignIn, InteractionEvent.Register]),
+});
+
 export type SocialRelatedUserInfo = s.Infer<
   typeof socialAccountNotExistErrorDataGuard
 >['relatedUser'];
@@ -213,6 +221,8 @@ export const continueFlowStateGuard = s.object({
   interactionEvent: s.enums([InteractionEvent.SignIn, InteractionEvent.Register]),
   // Navigation hint only; Core's authentication context determines the actual mode.
   isStepUp: s.optional(s.boolean()),
+  // Set where the address of a social identity is being verified.
+  email: s.optional(s.string()),
 });
 
 export const extraProfileFieldNamesGuard = s.union([

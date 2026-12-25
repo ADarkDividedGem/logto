@@ -125,6 +125,25 @@ const verifyVerificationCode = async (json: VerificationCodePayload) =>
     })
     .json<VerificationResponse>();
 
+/**
+ * Verify the email address of a social identity, then go on with what asked for it: linking the
+ * related account in a sign-in, or creating an account in a registration.
+ */
+export const continueSocialWithVerifiedEmail = async (
+  interactionEvent: InteractionEvent,
+  socialVerificationId: string,
+  payload: VerificationCodePayload
+) => {
+  await verifyVerificationCode(payload);
+
+  return interactionEvent === InteractionEvent.Register
+    ? registerWithVerifiedIdentifier(socialVerificationId)
+    : identifyAndSubmitInteraction({
+        verificationId: socialVerificationId,
+        linkSocialIdentity: true,
+      });
+};
+
 export const identifyWithVerificationCode = async (json: VerificationCodePayload) => {
   const { verificationId } = await verifyVerificationCode(json);
   return identifyAndSubmitInteraction({ verificationId });

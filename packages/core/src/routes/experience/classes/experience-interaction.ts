@@ -95,6 +95,7 @@ import {
 } from './libraries/mfa-verification-decision.js';
 import { ProvisionLibrary } from './libraries/provision-library.js';
 import { SignInExperienceValidator } from './libraries/sign-in-experience-validator.js';
+import { isMailboxHostedByProvider } from './libraries/social-email-verification.js';
 import {
   computeStepUpEligibility,
   mayEstablishFirstFactor,
@@ -501,6 +502,10 @@ export default class ExperienceInteraction {
       verificationRecord
     );
 
+    if (linkSocialIdentity && !this.isStepUp) {
+      await this.guardSocialEmailVerified(verificationRecord);
+    }
+
     // In a pure step-up an upstream authentication is only ever a subject proof: it must resolve
     // to the pinned subject by an identity already linked to it. Registration, account linking,
     // and the enterprise SSO fallback to an account related by email are never offered, and no
@@ -583,6 +588,8 @@ export default class ExperienceInteraction {
         await this.signInExperienceValidator.guardSsoOnlyEmailIdentifier(verificationRecord);
       }
       await this.signInExperienceValidator.guardEmailBlocklist(verificationRecord);
+
+      await this.guardSocialEmailVerified(verificationRecord);
 
       const identifierProfile = await getNewUserProfileFromVerificationRecord(verificationRecord);
 
@@ -2274,6 +2281,45 @@ export default class ExperienceInteraction {
     );
 
     return verificationRecord;
+  }
+
+  /**
+   * Guards that the email address of a social identity was verified with a code in this interaction
+   * before an account is linked to the identity or created from it, when the sign-in experience
+   * asks for that and the provider does not host the mailbox itself.
+   *
+   * @throws {RequestError} with 422 and the address if the code is still to be verified
+   */
+  private async guardSocialEmailVerified(verificationRecord: VerificationRecord) {
+    if (verificationRecord.type !== VerificationType.Social) {
+      return;
+    }
+
+    const { socialUserInfo } = verificationRecord;
+    const { socialSignIn } = await this.signInExperienceValidator.getSignInExperienceData();
+
+    if (!socialSignIn.requireEmailVerification || !socialUserInfo?.email) {
+      return;
+    }
+
+    const {
+      metadata: { target },
+    } = await this.tenant.libraries.socials.getConnector(verificationRecord.connectorId);
+
+    if (isMailboxHostedByProvider(target, socialUserInfo)) {
+      return;
+    }
+
+    const { email } = socialUserInfo;
+    const emailRecord = this.verificationRecords.get(VerificationType.EmailVerificationCode);
+
+    assertThat(
+      emailRecord?.isVerified && emailRecord.identifier.value.toLowerCase() === email.toLowerCase(),
+      new RequestError(
+        { code: 'session.social_email_verification_required', status: 422 },
+        { email }
+      )
+    );
   }
 
   /**
