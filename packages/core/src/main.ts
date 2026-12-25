@@ -16,7 +16,12 @@ import { jobQueue } from './job-queue/index.js';
 import SystemContext from './tenants/SystemContext.js';
 import { tenantPool } from './tenants/index.js';
 import { loadConnectorFactories } from './utils/connectors/index.js';
+import { installJsonConsole } from './utils/json-log.js';
 import { shutdownPostHog } from './utils/posthog.js';
+
+if (EnvSet.values.isJsonLogEnabled) {
+  installJsonConsole();
+}
 
 const consoleLog = new ConsoleLog(chalk.magenta('index'));
 

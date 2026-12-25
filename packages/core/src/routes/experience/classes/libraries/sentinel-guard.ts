@@ -9,14 +9,17 @@ import {
   type SentinelActivityAction,
 } from '@logto/schemas';
 import { PhoneNumberParser } from '@logto/shared';
-import { deduplicate } from '@silverhand/essentials';
+import { deduplicate, trySafe } from '@silverhand/essentials';
 import { sha256 } from 'hash-wasm';
 
 import RequestError from '#src/errors/RequestError/index.js';
+import { type LogContext } from '#src/middleware/koa-audit-log.js';
 import { type WithI18nContext } from '#src/middleware/koa-i18next.js';
 import { type WithHookContext } from '#src/middleware/koa-management-api-hooks.js';
 import type Queries from '#src/tenants/Queries.js';
 import { getConsoleLogFromContext } from '#src/utils/console.js';
+
+import { findUserByIdentifier } from '../utils.js';
 
 /**
  * Resolves the identifier to the form the user lookup matches on, so that every spelling of one
@@ -154,7 +157,7 @@ export async function withSentinel<T>(
     identifier,
     payload,
   }: {
-    ctx: WithI18nContext & WithHookContext;
+    ctx: WithI18nContext & WithHookContext & Partial<Pick<LogContext, 'prependAllLogEntries'>>;
     sentinel: Sentinel;
     queries: Queries;
     action: SentinelActivityAction;
@@ -173,6 +176,13 @@ export async function withSentinel<T>(
 
   if (error instanceof RequestError && error.code === 'verification_code.provider_unavailable') {
     throw error;
+  }
+
+  // The account that was tried, if there is one, so that the audit events of a failed attempt can be
+  // counted by account. The answer to the caller does not change.
+  if (error) {
+    const user = await trySafe(async () => findUserByIdentifier(queries, identifier));
+    ctx.prependAllLogEntries?.({ userId: user?.id });
   }
 
   const actionResult = error ? SentinelActionResult.Failed : SentinelActionResult.Success;
