@@ -47,6 +47,12 @@ export type PasswordPolicy = {
      */
     disguisedWords?: boolean;
   };
+  /**
+   * Whether resetting a forgotten password ends the sessions and revokes the grants of the user.
+   *
+   * @default false
+   */
+  endSessionsOnReset?: boolean;
 };
 
 /** Password policy configuration guard. */
@@ -71,6 +77,7 @@ export const passwordPolicyGuard = z.object({
       disguisedWords: z.boolean().optional(),
     })
     .default({}),
+  endSessionsOnReset: z.boolean().optional(),
 }) satisfies z.ZodType<PasswordPolicy, z.ZodTypeDef, DeepPartial<PasswordPolicy>>;
 
 /** The code of why a password is rejected. */

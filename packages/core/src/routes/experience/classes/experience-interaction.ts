@@ -1096,6 +1096,7 @@ export default class ExperienceInteraction {
       libraries: {
         socials: { upsertSocialTokenSetSecret },
         ssoConnectors: { upsertEnterpriseSsoTokenSetSecret },
+        users: { signOutUser },
       },
     } = this.tenant;
 
@@ -1119,6 +1120,13 @@ export default class ExperienceInteraction {
           passwordEncryptionMethod,
         }),
       });
+
+      const { passwordPolicy } = await this.signInExperienceValidator.getSignInExperienceData();
+
+      if (passwordPolicy.endSessionsOnReset) {
+        // Whoever made the person reset the password may be signed in with the old one.
+        await signOutUser(user.id, { revokeGrants: true });
+      }
 
       await this.cleanUp();
 
