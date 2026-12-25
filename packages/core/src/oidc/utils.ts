@@ -9,6 +9,7 @@ import type {
   OidcClientMetadata,
 } from '@logto/schemas';
 import {
+  ApplicationAuthMethod,
   ApplicationType,
   AuthenticationContextMode,
   customClientMetadataGuard,
@@ -39,7 +40,14 @@ import { getEffectivePort } from './redirect-uri/utils.js';
 export const getConstantClientMetadata = (
   envSet: EnvSet,
   type: ApplicationType,
-  options?: Pick<CustomClientMetadata, 'allowTokenExchange' | 'isDeviceFlow'>
+  options?: Pick<
+    CustomClientMetadata,
+    | 'allowTokenExchange'
+    | 'isDeviceFlow'
+    | 'applicationAuthMethod'
+    | 'applicationJwks'
+    | 'pushedAuthorizationRequired'
+  >
 ): AllClientMetadata => {
   const { jwkSigningAlg } = envSet.oidc;
 
@@ -50,16 +58,24 @@ export const getConstantClientMetadata = (
 
   /**
    * Native and SPA clients are public clients, so they do not authenticate at the token endpoint.
-   * Traditional web apps and M2M apps are confidential clients and use client secret based auth.
+   * Traditional web apps and M2M apps are confidential clients: they use client secret based auth
+   * unless they are set to prove themselves with their own key.
    */
   const tokenEndpointAuthMethod: ClientAuthMethod =
     type === ApplicationType.Native || type === ApplicationType.SPA
       ? 'none'
-      : 'client_secret_basic';
+      : (options?.applicationAuthMethod ?? ApplicationAuthMethod.ClientSecretBasic);
 
   const constantMetadata = {
     application_type: applicationType,
     token_endpoint_auth_method: tokenEndpointAuthMethod,
+    ...conditional(
+      tokenEndpointAuthMethod === ApplicationAuthMethod.PrivateKeyJwt &&
+        options?.applicationJwks && { jwks: options.applicationJwks }
+    ),
+    ...conditional(
+      options?.pushedAuthorizationRequired && { require_pushed_authorization_requests: true }
+    ),
     // https://www.scottbrady91.com/jose/jwts-which-signing-algorithm-should-i-use
     authorization_signed_response_alg: jwkSigningAlg,
     userinfo_signed_response_alg: jwkSigningAlg,
