@@ -162,11 +162,21 @@ export type SocialSignIn = {
    * Setting this to `true` will bypass that requirement.
    */
   skipRequiredIdentifiers?: boolean;
+  /**
+   * Whether to verify the email address of a social identity with a code before an account is
+   * linked to it or created from it. It is not asked when the provider itself hosts the mailbox,
+   * e.g. Google for a `gmail.com` address: a provider that does not only knows that the address was
+   * the user's when they added it there.
+   *
+   * @default false
+   */
+  requireEmailVerification?: boolean;
 };
 
 export const socialSignInGuard = z.object({
   automaticAccountLinking: z.boolean().optional(),
   skipRequiredIdentifiers: z.boolean().optional(),
+  requireEmailVerification: z.boolean().optional(),
 }) satisfies ToZodObject<SocialSignIn>;
 
 export const connectorTargetsGuard = z.string().array();
