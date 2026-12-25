@@ -1,7 +1,8 @@
 import { UsersPasswordEncryptionMethod } from '@logto/schemas';
-import { argon2Verify, bcryptVerify, md5, sha1, sha256 } from 'hash-wasm';
+import { bcryptVerify, md5, sha1, sha256 } from 'hash-wasm';
 
 import RequestError from '#src/errors/RequestError/index.js';
+import { argon2Verify } from '#src/utils/argon2.js';
 import { legacyVerify } from '#src/utils/password.js';
 
 /**
@@ -17,8 +18,8 @@ const invalidCredentialsError = () =>
   new RequestError({ code: 'session.invalid_credentials', status: 422 });
 
 /**
- * Cost limits for Argon2 and Bcrypt digests. Verification runs on the main thread, so they keep one
- * verification to about a second while admitting the defaults of common password libraries.
+ * Cost limits for Argon2 and Bcrypt digests. Verification can run on the main thread, so they keep
+ * one verification to about a second while admitting the defaults of common password libraries.
  */
 const argon2MemoryMax = 131_072; // KiB
 /** Argon2 verification time grows with memory times iterations. */
@@ -107,7 +108,7 @@ export const shouldRunDecoyOnFailure = (
   fastPasswordEncryptionMethods.has(passwordEncryptionMethod);
 
 export const runDecoyArgon2Verify = async (password: string): Promise<void> => {
-  await argon2Verify({ password, hash: decoyArgon2Hash });
+  await argon2Verify(password, decoyArgon2Hash);
 };
 
 export const rejectInvalidCredentials = async (
@@ -140,7 +141,7 @@ export const isPasswordValid = async ({
     case UsersPasswordEncryptionMethod.Argon2i:
     case UsersPasswordEncryptionMethod.Argon2id:
     case UsersPasswordEncryptionMethod.Argon2d: {
-      return argon2Verify({ password, hash: passwordEncrypted });
+      return argon2Verify(password, passwordEncrypted);
     }
     case UsersPasswordEncryptionMethod.MD5: {
       return (await md5(password)) === passwordEncrypted;
