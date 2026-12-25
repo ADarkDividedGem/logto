@@ -1,10 +1,11 @@
-import { PasswordPolicyChecker, type UserInfo } from '@logto/core-kit';
+import { type PasswordPolicyChecker, type UserInfo } from '@logto/core-kit';
 import { UsersPasswordEncryptionMethod, type SignInExperience, type User } from '@logto/schemas';
 
 import RequestError from '#src/errors/RequestError/index.js';
 import { isPasswordValid } from '#src/libraries/user-password-verification.js';
 import { encryptUserPassword } from '#src/libraries/user.utils.js';
 import assertThat from '#src/utils/assert-that.js';
+import { createPasswordPolicyChecker } from '#src/utils/password-policy-checker.js';
 
 import { type InteractionProfile } from '../../types.js';
 
@@ -30,7 +31,7 @@ export class PasswordValidator {
     private readonly passwordPolicy: SignInExperience['passwordPolicy'],
     private readonly user?: User
   ) {
-    this.passwordPolicyChecker = new PasswordPolicyChecker(passwordPolicy);
+    this.passwordPolicyChecker = createPasswordPolicyChecker(passwordPolicy);
   }
 
   /**

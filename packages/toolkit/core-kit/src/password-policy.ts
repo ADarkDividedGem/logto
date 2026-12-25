@@ -1,8 +1,10 @@
+/* eslint-disable max-lines -- The policy, its guard and its checker belong together. */
 import { type webcrypto } from 'node:crypto';
 
 import { type DeepPartial } from '@silverhand/essentials';
 import { z } from 'zod';
 
+import { isDisguisedWord } from './password-disguise.js';
 import { getPwnPasswordsForTest, isIntegrationTest } from './utils/integration-test.js';
 
 /** Password policy configuration type. */
@@ -36,6 +38,14 @@ export type PasswordPolicy = {
     userInfo: boolean;
     /** Whether to reject passwords that include specific words. */
     words: string[];
+    /**
+     * Whether to reject a password that is one of the `words` in disguise: padded, spaced out,
+     * repeated or with look-alike characters, however long the padding is. A run along the keyboard
+     * and a password of fewer than four different characters are rejected with it.
+     *
+     * @default false
+     */
+    disguisedWords?: boolean;
   };
 };
 
@@ -58,6 +68,7 @@ export const passwordPolicyGuard = z.object({
       repetitionAndSequence: z.boolean().default(true),
       userInfo: z.boolean().default(true),
       words: z.string().array().default([]),
+      disguisedWords: z.boolean().optional(),
     })
     .default({}),
 }) satisfies z.ZodType<PasswordPolicy, z.ZodTypeDef, DeepPartial<PasswordPolicy>>;
@@ -183,6 +194,12 @@ export class PasswordPolicyChecker {
       });
     }
 
+    if (this.isRejectedAsDisguisedWord(password)) {
+      issues.push({
+        code: 'password_rejected.restricted.words',
+      });
+    }
+
     // `hashArray[i]` indicates whether the `i`th character violates the restriction.
     // We'll gradually set the value to `1` if needed.
     // The algorithm time complexity should be O(n^2), but it's fast enough for a password.
@@ -227,7 +244,9 @@ export class PasswordPolicyChecker {
       PasswordPolicyChecker.getRestrictedPhraseThreshold(password)
       ? [
           ...issues,
-          ...[...issueCodes].map<PasswordIssue>((code) => ({ code: `password_rejected.${code}` })),
+          ...[...issueCodes]
+            .map<PasswordIssue>((code) => ({ code: `password_rejected.${code}` }))
+            .filter(({ code }) => !issues.some((issue) => issue.code === code)),
         ]
       : issues;
   }
@@ -457,6 +476,13 @@ export class PasswordPolicyChecker {
   }
   /* eslint-enable @silverhand/fp/no-let, @silverhand/fp/no-mutation */
 
+  /** Whether the password is a restricted word in disguise, when the policy rejects those. */
+  protected isRejectedAsDisguisedWord(password: string): boolean {
+    const { disguisedWords, words } = this.policy.rejects;
+
+    return Boolean(disguisedWords) && isDisguisedWord(password, words);
+  }
+
   /**
    * Check if the given string is sequential by iterating through the {@link PasswordPolicyChecker.sequence}.
    */
@@ -479,3 +505,4 @@ export class PasswordPolicyChecker {
     return false;
   }
 }
+/* eslint-enable max-lines */
