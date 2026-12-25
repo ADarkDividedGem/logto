@@ -22,11 +22,13 @@ describe('toJsonLogMessage()', () => {
   });
 
   it('writes the stack of an error and its causes, and none of its other properties', () => {
-    const error = Object.assign(
-      new Error('query failed', { cause: new Error('connection closed') }),
-      { values: ['foo@example.com'] }
-    );
-    const message = toJsonLogMessage(['error', error]);
+    class QueryError extends Error {
+      values = ['foo@example.com'];
+    }
+    const message = toJsonLogMessage([
+      'error',
+      new QueryError('query failed', { cause: new Error('connection closed') }),
+    ]);
 
     expect(message).toContain('query failed');
     expect(message).toContain('Caused by: Error: connection closed');

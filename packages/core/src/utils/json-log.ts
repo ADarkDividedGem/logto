@@ -48,13 +48,11 @@ const consoleLevels = Object.freeze({
 /** Writes everything that is sent to the console from here on as JSON lines too. */
 export const installJsonConsole = (target: Console = console) => {
   for (const [method, level] of Object.entries(consoleLevels)) {
-    Object.assign(target, {
-      [method]: (...args: unknown[]) => {
-        writeJsonLog(level, {
-          kind: 'message',
-          message: trySafe(() => toJsonLogMessage(args)) ?? 'A message that could not be written.',
-        });
-      },
+    Reflect.set(target, method, (...args: unknown[]) => {
+      writeJsonLog(level, {
+        kind: 'message',
+        message: trySafe(() => toJsonLogMessage(args)) ?? 'A message that could not be written.',
+      });
     });
   }
 };
