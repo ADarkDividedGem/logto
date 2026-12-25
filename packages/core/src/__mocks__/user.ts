@@ -1,10 +1,7 @@
 import type { User } from '@logto/schemas';
 import { MfaFactor, UsersPasswordEncryptionMethod } from '@logto/schemas';
 
-import {
-  transpileAdminUserProfileResponse,
-  transpileUserProfileResponse,
-} from '../utils/user.js';
+import { transpileAdminUserProfileResponse, transpileUserProfileResponse } from '../utils/user.js';
 
 export const mockUser: User = {
   tenantId: 'fake_tenant',
