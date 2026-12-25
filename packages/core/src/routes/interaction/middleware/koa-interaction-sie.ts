@@ -1,11 +1,10 @@
-import crypto from 'node:crypto';
-
-import { PasswordPolicyChecker } from '@logto/core-kit';
+import { type PasswordPolicyChecker } from '@logto/core-kit';
 import { MfaPolicy, type SignInExperience } from '@logto/schemas';
 import type { MiddlewareType } from 'koa';
 import { type IRouterParamContext } from 'koa-router';
 
 import type Queries from '#src/tenants/Queries.js';
+import { createPasswordPolicyChecker } from '#src/utils/password-policy-checker.js';
 
 /**
  * Extend the context with the default sign-in experience and the corresponding
@@ -35,10 +34,7 @@ export default function koaInteractionSie<StateT, ContextT extends IRouterParamC
             : signInExperience.mfa.policy,
       },
     };
-    ctx.passwordPolicyChecker = new PasswordPolicyChecker(
-      signInExperience.passwordPolicy,
-      crypto.subtle
-    );
+    ctx.passwordPolicyChecker = createPasswordPolicyChecker(signInExperience.passwordPolicy);
 
     return next();
   };

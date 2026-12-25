@@ -1,6 +1,5 @@
 /* eslint-disable max-lines -- This route module already hosts several Sign-in Experience endpoints; keep this API change colocated with the existing update flow. */
 import { DemoConnector } from '@logto/connector-kit';
-import { PasswordPolicyChecker } from '@logto/core-kit';
 import {
   ConnectorType,
   CrossOriginOpenerPolicy,
@@ -35,6 +34,7 @@ import { isScopedManagementApiRequest } from '#src/middleware/management-api-sch
 
 import RequestError from '../../errors/RequestError/index.js';
 import assertThat from '../../utils/assert-that.js';
+import { createPasswordPolicyChecker } from '../../utils/password-policy-checker.js';
 import { checkPasswordPolicyForUser } from '../../utils/password.js';
 import { captureEvent } from '../../utils/posthog.js';
 import type { ManagementApiRouter, RouterInitArgs } from '../types.js';
@@ -547,7 +547,7 @@ export default function signInExperiencesRoutes<T extends ManagementApiRouter>(
         findDefaultSignInExperience(),
         userId && findUserById(userId),
       ]);
-      const passwordPolicyChecker = new PasswordPolicyChecker(signInExperience.passwordPolicy);
+      const passwordPolicyChecker = createPasswordPolicyChecker(signInExperience.passwordPolicy);
 
       const issues = await tryThat(
         async () =>
