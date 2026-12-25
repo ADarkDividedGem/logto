@@ -65,7 +65,8 @@ describe('admin console user management', () => {
 
   it('should return when the password was last set', async () => {
     const user = await createUserByAdmin();
-    expect((await getUser(user.id)).passwordUpdatedAt).toBeNull();
+    const newUser = await getUser(user.id);
+    expect(newUser.passwordUpdatedAt).toBeNull();
 
     const before = Date.now();
     await updateUserPassword(user.id, generatePassword());
