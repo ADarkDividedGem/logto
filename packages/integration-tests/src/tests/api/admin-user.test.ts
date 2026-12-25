@@ -63,6 +63,17 @@ describe('admin console user management', () => {
     expect(userDetailsWithSsoIdentities.ssoIdentities).toStrictEqual([]);
   });
 
+  it('should return when the password was last set', async () => {
+    const user = await createUserByAdmin();
+    expect((await getUser(user.id)).passwordUpdatedAt).toBeNull();
+
+    const before = Date.now();
+    await updateUserPassword(user.id, generatePassword());
+    const { passwordUpdatedAt } = await getUser(user.id);
+    // The clock of the server may differ a little from the clock of the test.
+    expect(passwordUpdatedAt).toBeGreaterThan(before - 5000);
+  });
+
   describe('GET /users/:userId with includePasswordHash', () => {
     it('should not return password hash by default', async () => {
       const user = await createUserByAdmin({ password: generatePassword() });

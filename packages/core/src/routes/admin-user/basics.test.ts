@@ -5,7 +5,7 @@ import { createMockUtils, pickDefault } from '@logto/shared/esm';
 import { removeUndefinedKeys } from '@silverhand/essentials';
 import { StatementTimeoutError } from '@silverhand/slonik';
 
-import { mockSignInExperience, mockUser, mockUserResponse } from '#src/__mocks__/index.js';
+import { mockSignInExperience, mockUser, mockAdminUserResponse } from '#src/__mocks__/index.js';
 import { EnvSet } from '#src/env-set/index.js';
 import RequestError from '#src/errors/RequestError/index.js';
 import { type InsertUserResult } from '#src/libraries/user.js';
@@ -117,7 +117,7 @@ describe('adminUserRoutes', () => {
   it('GET /users/:userId', async () => {
     const response = await userRequest.get('/users/foo');
     expect(response.status).toEqual(200);
-    expect(response.body).toEqual(mockUserResponse);
+    expect(response.body).toEqual(mockAdminUserResponse);
   });
 
   it('GET /users/:userId should not include passwordDigest/passwordAlgorithm by default', async () => {
@@ -145,10 +145,11 @@ describe('adminUserRoutes', () => {
       .send({ primaryEmail, primaryPhone, username, password, name });
     expect(response.status).toEqual(200);
     expect(response.body).toEqual({
-      ...mockUserResponse,
+      ...mockAdminUserResponse,
       id: 'fooId',
       username,
       name,
+      passwordUpdatedAt: expect.any(Number),
     });
 
     const [insertedUser] = usersLibraries.insertUser.mock.calls[0] as [CreateUser];
@@ -488,7 +489,8 @@ describe('adminUserRoutes', () => {
     expect(passwordCall?.[1].isPasswordExpired).toBe(false);
     expect(response.status).toEqual(200);
     expect(response.body).toEqual({
-      ...mockUserResponse,
+      ...mockAdminUserResponse,
+      passwordUpdatedAt: expect.any(Number),
     });
   });
 
@@ -611,7 +613,7 @@ describe('adminUserRoutes', () => {
     expect(signOutUser).toHaveBeenCalledWith(mockedUserId);
     expect(response.status).toEqual(200);
     expect(response.body).toEqual({
-      ...mockUserResponse,
+      ...mockAdminUserResponse,
       isSuspended: true,
     });
   });

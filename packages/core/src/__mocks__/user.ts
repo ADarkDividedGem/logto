@@ -1,7 +1,10 @@
 import type { User } from '@logto/schemas';
 import { MfaFactor, UsersPasswordEncryptionMethod } from '@logto/schemas';
 
-import { transpileUserProfileResponse } from '../utils/user.js';
+import {
+  transpileAdminUserProfileResponse,
+  transpileUserProfileResponse,
+} from '../utils/user.js';
 
 export const mockUser: User = {
   tenantId: 'fake_tenant',
@@ -63,6 +66,7 @@ export const mockUserWithMfaVerifications: User = {
 };
 
 export const mockUserResponse = transpileUserProfileResponse(mockUser);
+export const mockAdminUserResponse = transpileAdminUserProfileResponse(mockUser);
 
 export const mockPasswordEncrypted = 'a1b2c3';
 export const mockUserWithPassword: User = {
@@ -227,4 +231,6 @@ export const mockUserList: User[] = [
   },
 ];
 
-export const mockUserListResponse = mockUserList.map((user) => transpileUserProfileResponse(user));
+export const mockUserListResponse = mockUserList.map((user) =>
+  transpileAdminUserProfileResponse(user)
+);

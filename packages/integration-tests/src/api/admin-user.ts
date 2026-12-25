@@ -49,6 +49,7 @@ export type GetUserOptions = {
 export type UserProfileResponseWithPasswordHash = UserProfileResponse & {
   passwordDigest?: Nullable<string>;
   passwordAlgorithm?: Nullable<UsersPasswordEncryptionMethod>;
+  passwordUpdatedAt?: Nullable<number>;
 };
 
 export async function getUser(userId: string, options: GetUserOptions = {}) {
