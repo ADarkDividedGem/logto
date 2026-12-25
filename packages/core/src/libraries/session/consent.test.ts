@@ -46,7 +46,11 @@ const insertGrantOrganization = jest.fn();
 const findGrantOrganizationIds = jest.fn(async () => ['org_id']);
 const insertGrantClientSnapshot = jest.fn();
 
+const insertSessionExtension = jest.fn();
+
 const queries: Queries = {
+  // @ts-expect-error -- partial mock of the session extension queries
+  oidcSessionExtensions: { insert: insertSessionExtension },
   // @ts-expect-error -- partial mock of the user queries
   users: userQueries,
   // @ts-expect-error -- partial mock of the cimd queries
@@ -162,6 +166,27 @@ describe('consent', () => {
         mergeWithLastSubmission: true,
       }
     );
+  });
+
+  it('should record how the user signed in, and keep it when a later consent follows no sign-in', async () => {
+    const signedIn = {
+      ...baseInteractionDetails,
+      session: { accountId: mockUser.id, uid: 'session_uid' },
+      lastSubmission: { login: { accountId: mockUser.id }, verificationRecords: [] },
+    } as unknown as Interaction;
+    const notSignedIn = {
+      ...signedIn,
+      lastSubmission: { appLevelAccessControl: { checked: true } },
+    } as unknown as Interaction;
+
+    const provider = createMockProvider(jest.fn().mockResolvedValue(signedIn), Grant);
+    const base = { ctx: context, provider, envSet: mockEnvSet, queries };
+
+    await consent({ ...base, interactionDetails: signedIn });
+    expect(insertSessionExtension).toHaveBeenCalledTimes(1);
+
+    await consent({ ...base, interactionDetails: notSignedIn });
+    expect(insertSessionExtension).toHaveBeenCalledTimes(1);
   });
 
   it('should save first consented app id', async () => {

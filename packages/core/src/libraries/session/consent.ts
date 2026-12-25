@@ -98,7 +98,8 @@ const saveInteractionLastSubmissionToSession = async (
 ) => {
   const { session, lastSubmission } = interactionDetails;
 
-  if (!session || !lastSubmission) {
+  // Consent can be reached without authenticating the user again: writing that would erase how they signed in.
+  if (!session || !lastSubmission?.login) {
     return;
   }
 
