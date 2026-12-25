@@ -104,7 +104,6 @@ describe('verifying the email address of a social identity', () => {
     });
     jest.spyOn(social, 'identifyRelatedUser').mockResolvedValue(mockUser);
     jest.spyOn(social, 'toSyncedProfile').mockResolvedValue({});
-    jest.spyOn(social, 'getTokenSetSecret').mockImplementation(async () => {});
     interaction.setVerificationRecord(social);
 
     const setCode = (value: string, verified: boolean) => {
