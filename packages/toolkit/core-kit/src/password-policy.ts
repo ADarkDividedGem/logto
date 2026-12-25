@@ -37,6 +37,12 @@ export type PasswordPolicy = {
     /** Whether to reject passwords that include specific words. */
     words: string[];
   };
+  /**
+   * Whether resetting a forgotten password ends the sessions and revokes the grants of the user.
+   *
+   * @default false
+   */
+  endSessionsOnReset?: boolean;
 };
 
 /** Password policy configuration guard. */
@@ -60,6 +66,7 @@ export const passwordPolicyGuard = z.object({
       words: z.string().array().default([]),
     })
     .default({}),
+  endSessionsOnReset: z.boolean().optional(),
 }) satisfies z.ZodType<PasswordPolicy, z.ZodTypeDef, DeepPartial<PasswordPolicy>>;
 
 /** The code of why a password is rejected. */
