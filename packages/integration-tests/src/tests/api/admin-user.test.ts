@@ -353,7 +353,8 @@ describe('admin console user management', () => {
   });
 
   it('should update user password successfully', async () => {
-    const { updatedAt, ...rest } = await createUserByAdmin();
+    const { updatedAt, passwordUpdatedAt, ...rest } = await createUserByAdmin();
+    expect(passwordUpdatedAt).toBeNull();
     const userEntity = await updateUserPassword(rest.id, 'new_password');
     expect(userEntity).toMatchObject({
       ...rest,
