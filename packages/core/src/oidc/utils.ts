@@ -9,7 +9,6 @@ import type {
   OidcClientMetadata,
 } from '@logto/schemas';
 import {
-  ApplicationAuthMethod,
   ApplicationType,
   AuthenticationContextMode,
   customClientMetadataGuard,
@@ -21,10 +20,11 @@ import {
   Theme,
 } from '@logto/schemas';
 import { condArray, conditional, removeUndefinedKeys, trySafe } from '@silverhand/essentials';
-import { type AllClientMetadata, type ClientAuthMethod, errors } from 'oidc-provider';
+import { type AllClientMetadata, errors } from 'oidc-provider';
 
 import type { EnvSet } from '#src/env-set/index.js';
 
+import { getApplicationAuthMetadata } from './application-auth.js';
 import { getEffectivePort } from './redirect-uri/utils.js';
 
 /**
@@ -56,26 +56,9 @@ export const getConstantClientMetadata = (
   const applicationType: AllClientMetadata['application_type'] =
     type === ApplicationType.Native ? 'native' : 'web';
 
-  /**
-   * Native and SPA clients are public clients, so they do not authenticate at the token endpoint.
-   * Traditional web apps and M2M apps are confidential clients: they use client secret based auth
-   * unless they are set to prove themselves with their own key.
-   */
-  const tokenEndpointAuthMethod: ClientAuthMethod =
-    type === ApplicationType.Native || type === ApplicationType.SPA
-      ? 'none'
-      : (options?.applicationAuthMethod ?? ApplicationAuthMethod.ClientSecretBasic);
-
   const constantMetadata = {
     application_type: applicationType,
-    token_endpoint_auth_method: tokenEndpointAuthMethod,
-    ...conditional(
-      tokenEndpointAuthMethod === ApplicationAuthMethod.PrivateKeyJwt &&
-        options?.applicationJwks && { jwks: options.applicationJwks }
-    ),
-    ...conditional(
-      options?.pushedAuthorizationRequired && { require_pushed_authorization_requests: true }
-    ),
+    ...getApplicationAuthMetadata(type, options),
     // https://www.scottbrady91.com/jose/jwts-which-signing-algorithm-should-i-use
     authorization_signed_response_alg: jwkSigningAlg,
     userinfo_signed_response_alg: jwkSigningAlg,
