@@ -209,6 +209,7 @@ describe('establishing and enrolling inside pure step-up', () => {
     expect(await getUser(id)).toEqual({
       ...before,
       hasPassword: true,
+      passwordUpdatedAt: expect.any(Number) as unknown,
       updatedAt: expect.any(Number) as unknown,
     });
     await verifyUserPassword(id, password);
@@ -270,6 +271,7 @@ describe('establishing and enrolling inside pure step-up', () => {
     expect(await getUser(id)).toEqual({
       ...before,
       hasPassword: true,
+      passwordUpdatedAt: expect.any(Number) as unknown,
       updatedAt: expect.any(Number) as unknown,
     });
     await verifyUserPassword(id, password);

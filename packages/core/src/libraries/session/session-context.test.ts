@@ -43,7 +43,7 @@ const buildInteractionDetails = (clientId: string) =>
     session: { accountId: mockUser.id, uid: 'sessionUid' },
     params: { client_id: clientId },
     prompt: { details: {} },
-    lastSubmission: { foo: 'bar' },
+    lastSubmission: { login: { accountId: mockUser.id } },
   }) as unknown as Interaction;
 
 describe('saveInteractionLastSubmissionToSession', () => {
@@ -57,7 +57,7 @@ describe('saveInteractionLastSubmissionToSession', () => {
       session: { accountId: mockUser.id, uid: 'sessionUid' },
       params: { client_id: 'clientId' },
       prompt: { details: {} },
-      lastSubmission: { foo: 'bar' },
+      lastSubmission: { login: { accountId: mockUser.id } },
       result: { signInContext },
     } as unknown as Interaction;
 
@@ -74,7 +74,7 @@ describe('saveInteractionLastSubmissionToSession', () => {
     expect(oidcSessionExtensionsInsert).toHaveBeenCalledWith({
       sessionUid: 'sessionUid',
       accountId: mockUser.id,
-      lastSubmission: { foo: 'bar' },
+      lastSubmission: { login: { accountId: mockUser.id } },
       clientId: 'clientId',
       cimdClientId: null,
     });
@@ -130,7 +130,7 @@ describe('saveInteractionLastSubmissionToSession while CIMD is effectively enabl
     expect(oidcSessionExtensionsInsert).toHaveBeenCalledWith({
       sessionUid: 'sessionUid',
       accountId: mockUser.id,
-      lastSubmission: { foo: 'bar' },
+      lastSubmission: { login: { accountId: mockUser.id } },
       clientId: null,
       cimdClientId,
     });
@@ -226,7 +226,7 @@ describe('saveInteractionLastSubmissionToSession while CIMD is effectively enabl
     expect(oidcSessionExtensionsInsert).toHaveBeenCalledWith({
       sessionUid: 'sessionUid',
       accountId: mockUser.id,
-      lastSubmission: { foo: 'bar' },
+      lastSubmission: { login: { accountId: mockUser.id } },
       clientId: 'registeredClientId',
       cimdClientId: null,
     });
