@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 
-import { type User } from '@logto/schemas';
+import { type UserProfileResponse } from '@logto/schemas';
 import { removeUndefinedKeys } from '@silverhand/essentials';
 import { HTTPError } from 'ky';
 
@@ -10,7 +10,8 @@ import { UserApiTest } from '#src/helpers/user.js';
 import { generatePassword, generateTestName } from '#src/utils.js';
 
 /** The user routes return `passwordUpdatedAt`, and the member list of an organization does not. */
-const asMember = (user: User) => removeUndefinedKeys({ ...user, passwordUpdatedAt: undefined });
+const asMember = (user: UserProfileResponse) =>
+  removeUndefinedKeys({ ...user, passwordUpdatedAt: undefined });
 
 describe('organization user APIs', () => {
   describe('organization get users', () => {
