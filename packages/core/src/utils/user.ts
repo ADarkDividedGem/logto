@@ -33,6 +33,7 @@ export const assertUsernameAllowed = (policy: UsernamePolicy, username: string):
 export const adminUserProfileResponseGuard = userProfileResponseGuard.extend({
   passwordDigest: Users.guard.shape.passwordEncrypted.optional(),
   passwordAlgorithm: Users.guard.shape.passwordEncryptionMethod.optional(),
+  passwordUpdatedAt: Users.guard.shape.passwordUpdatedAt.optional(),
 });
 
 type AdminUserProfileResponse = z.infer<typeof adminUserProfileResponseGuard>;
@@ -105,8 +106,8 @@ export const transpileUserProfileResponse = (
  * Transforms user data into an `AdminUserProfileResponse` for admin endpoints that support the
  * `includePasswordHash` query parameter.
  *
- * It is a superset of `UserProfileResponse` that optionally includes `passwordDigest` and
- * `passwordAlgorithm` when `includePasswordHash` is `true`.
+ * It is a superset of `UserProfileResponse` that adds `passwordUpdatedAt`, and optionally includes
+ * `passwordDigest` and `passwordAlgorithm` when `includePasswordHash` is `true`.
  *
  * @param extraInfo.ssoIdentities - SSO identities to include in the response.
  * @param extraInfo.includePasswordHash - When `true`, the raw password hash and algorithm are
@@ -120,6 +121,7 @@ export const transpileAdminUserProfileResponse = (
 
   return {
     ...transpileUserProfileResponse(user, ssoIdentities),
+    passwordUpdatedAt: user.passwordUpdatedAt,
     ...(includePasswordHash && {
       passwordDigest: user.passwordEncrypted,
       passwordAlgorithm: user.passwordEncryptionMethod,
