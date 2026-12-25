@@ -350,11 +350,20 @@ export type SentinelPolicy = {
    * Lockout duration in minutes after exceeding the maximum failed attempts.
    */
   lockoutDuration?: number;
+  /**
+   * Whether wrong passwords count towards the lockout, and a lockout refuses the right password.
+   *
+   * Turn it off when password guessing is limited elsewhere, e.g. by the caller's address: with it
+   * on, anyone who knows an identifier can lock its owner out by submitting wrong passwords.
+   * @default true
+   */
+  passwordLockout?: boolean;
 };
 
 export const sentinelPolicyGuard = z.object({
   maxAttempts: z.number().optional(),
   lockoutDuration: z.number().optional(),
+  passwordLockout: z.boolean().optional(),
 }) satisfies ToZodObject<SentinelPolicy>;
 
 /**

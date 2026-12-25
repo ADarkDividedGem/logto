@@ -54,11 +54,19 @@ export default class BasicSentinel extends Sentinel {
     BasicSentinel.isolatedActions.map((action) => [action, sql.array([action], 'varchar')])
   );
 
-  static getActionArray(action: SentinelActivityAction) {
+  /** The pooled actions without passwords, for a policy that does not count them. */
+  static pooledActionArrayWithoutPassword = sql.array(
+    BasicSentinel.pooledActions.filter((action) => action !== SentinelActivityAction.Password),
+    'varchar'
+  );
+
+  static getActionArray(action: SentinelActivityAction, isPasswordCounted = true) {
     const isPooledAction = BasicSentinel.pooledActionSet.has(action);
 
     if (isPooledAction) {
-      return BasicSentinel.pooledActionArray;
+      return isPasswordCounted
+        ? BasicSentinel.pooledActionArray
+        : BasicSentinel.pooledActionArrayWithoutPassword;
     }
 
     return BasicSentinel.isolatedActionArrays.get(action) ?? sql.array([action], 'varchar');
@@ -135,9 +143,10 @@ export default class BasicSentinel extends Sentinel {
    * verification-code sign-in) and cross-factor lockouts (e.g. WebAuthn lockouts blocking TOTP).
    */
   protected async isBlocked(
-    query: Pick<SentinelActivity, 'targetType' | 'targetHash' | 'action'>
+    query: Pick<SentinelActivity, 'targetType' | 'targetHash' | 'action'>,
+    isPasswordCounted = true
   ): Promise<Nullable<SentinelDecisionTuple>> {
-    const actionArray = BasicSentinel.getActionArray(query.action);
+    const actionArray = BasicSentinel.getActionArray(query.action, isPasswordCounted);
     const blocked = await this.pool.maybeOne<Pick<SentinelActivity, 'decisionExpiresAt'>>(sql`
       select ${fields.decisionExpiresAt} from ${table}
       where ${fields.targetType} = ${query.targetType}
@@ -167,13 +176,19 @@ export default class BasicSentinel extends Sentinel {
   protected async decide(
     query: Pick<SentinelActivity, 'targetType' | 'targetHash' | 'action' | 'actionResult'>
   ): Promise<SentinelDecisionTuple> {
-    const blocked = await this.isBlocked(query);
+    const { maxAttempts, lockoutDuration, passwordLockout } = await this.getSentinelPolicy();
+
+    if (query.action === SentinelActivityAction.Password && !passwordLockout) {
+      return [SentinelDecision.Allowed, Date.now()];
+    }
+
+    const blocked = await this.isBlocked(query, passwordLockout);
 
     if (blocked) {
       return blocked;
     }
 
-    const actionArray = BasicSentinel.getActionArray(query.action);
+    const actionArray = BasicSentinel.getActionArray(query.action, passwordLockout);
     // Postgres returns a bigint for count(*), which Slonik surfaces as a string. Convert it to a
     // number so the threshold arithmetic below is numeric rather than string concatenation.
     const failedAttempts = Number(
@@ -187,8 +202,6 @@ export default class BasicSentinel extends Sentinel {
           and ${fields.createdAt} > now() - interval '1 hour'
       `)
     );
-
-    const { maxAttempts, lockoutDuration } = await this.getSentinelPolicy();
 
     const now = new Date();
 
