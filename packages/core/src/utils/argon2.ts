@@ -33,12 +33,16 @@ export const nativeArgon2iEncrypt = async (password: string): Promise<string> =>
   return `$argon2i$v=19$m=${parameters.memory},t=${parameters.passes},p=${parameters.parallelism}$${toUnpaddedBase64(nonce)}$${toUnpaddedBase64(hash)}`;
 };
 
+const algorithms = Object.freeze(['argon2i', 'argon2d', 'argon2id'] as const);
+const findAlgorithm = (name?: string) => algorithms.find((algorithm) => algorithm === name);
+
 const digestRegex =
   /^\$(argon2(?:id|i|d))\$v=19\$m=(\d+),t=(\d+),p=(\d+)\$([\d+/A-Za-z]+)\$([\d+/A-Za-z]+)$/;
 
 /** Verifies an encoded Argon2 digest whose cost has been checked. */
 export const argon2Verify = async (password: string, digest: string): Promise<boolean> => {
-  const [, algorithm, memory, passes, parallelism, nonce, hash] = digestRegex.exec(digest) ?? [];
+  const [, name, memory, passes, parallelism, nonce, hash] = digestRegex.exec(digest) ?? [];
+  const algorithm = findAlgorithm(name);
 
   if (!nativeArgon2 || !algorithm || !nonce || !hash) {
     return wasmArgon2Verify({ password, hash: digest });

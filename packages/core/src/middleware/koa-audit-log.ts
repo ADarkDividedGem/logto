@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import type { LogContextPayload, LogKey } from '@logto/schemas';
 import { LogResult } from '@logto/schemas';
 import { generateStandardId } from '@logto/shared';
@@ -18,6 +20,10 @@ import { isRecord } from '#src/utils/type.js';
 const removeUndefinedKeys = (object: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(object).filter(([, value]) => value !== undefined));
 
+/** Ties the events of one session together without its ID, which is what the browser's cookie holds. */
+const toSessionFingerprint = (sessionId?: string) =>
+  sessionId && createHash('sha256').update(sessionId).digest('hex').slice(0, 16);
+
 const optionalString = (value: unknown) => (typeof value === 'string' ? value : undefined);
 
 /** What an audit event says on the console. Never its payload, which can hold a person's address. */
@@ -29,7 +35,7 @@ const toAuditLogFields = (payload: LogContextPayload, requestId: unknown): JsonL
   code: isRecord(payload.error) ? optionalString(payload.error.code) : undefined,
   userId: payload.userId,
   applicationId: payload.applicationId,
-  sessionId: payload.sessionId,
+  session: toSessionFingerprint(payload.sessionId),
 });
 
 export class LogEntry {
