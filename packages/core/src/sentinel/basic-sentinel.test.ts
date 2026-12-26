@@ -282,3 +282,41 @@ describe('BasicSentinel with custom policy', () => {
     expect(decision).toEqual([SentinelDecision.Blocked, mockedCustomBlockedTime]);
   });
 });
+
+describe('BasicSentinel -> passwords that do not lock', () => {
+  beforeEach(() => {
+    findDefaultSignInExperienceMock.mockResolvedValue({
+      ...mockSignInExperience,
+      sentinelPolicy: { maxAttempts: 5, passwordLockout: false },
+    });
+  });
+
+  it('should allow a password without looking at earlier activities', async () => {
+    const decision = await sentinel.reportActivity({
+      ...createMockActivityReport(),
+      actionResult: SentinelActionResult.Failed,
+    });
+
+    expect(decision).toEqual([SentinelDecision.Allowed, mockedTime]);
+    expect(methods.maybeOne).not.toHaveBeenCalled();
+    expect(methods.oneFirst).not.toHaveBeenCalled();
+    // The attempt is still recorded
+    expect(methods.query).toHaveBeenCalledTimes(1);
+  });
+
+  it('should still lock verification codes, without counting passwords', async () => {
+    methods.maybeOne.mockResolvedValueOnce(null);
+    methods.oneFirst.mockResolvedValueOnce(4);
+
+    const [decision] = await sentinel.reportActivity({
+      ...createMockActivityReport(),
+      action: SentinelActivityAction.VerificationCode,
+      actionResult: SentinelActionResult.Failed,
+    });
+
+    expect(decision).toEqual(SentinelDecision.Blocked);
+    expect(JSON.stringify(methods.oneFirst.mock.calls)).not.toContain(
+      `"${SentinelActivityAction.Password}"`
+    );
+  });
+});

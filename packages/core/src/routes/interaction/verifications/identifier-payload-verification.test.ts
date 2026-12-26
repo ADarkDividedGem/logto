@@ -69,6 +69,38 @@ describe('identifier verification', () => {
     jest.clearAllMocks();
   });
 
+  describe('CAPTCHA enabled', () => {
+    const captchaCtx = {
+      ...baseCtx,
+      signInExperience: { ...mockSignInExperience, captchaPolicy: { enabled: true } },
+    };
+    const reportActivity = jest.spyOn(tenant.sentinel, 'reportActivity');
+
+    it.each([
+      { username: 'username', password: 'password' },
+      { email: 'email', verificationCode: 'verificationCode' },
+    ])('should refuse %p before verifying it', async (identifier) => {
+      await expect(
+        identifierPayloadVerification(captchaCtx, tenant, identifier, interactionStorage)
+      ).rejects.toMatchError(new RequestError({ code: 'session.captcha_required', status: 422 }));
+
+      expect(verifyUserPassword).not.toBeCalled();
+      expect(verifyIdentifierByVerificationCode).not.toBeCalled();
+      expect(reportActivity).not.toBeCalled();
+    });
+
+    it('should verify a social identity', async () => {
+      await expect(
+        identifierPayloadVerification(
+          captchaCtx,
+          tenant,
+          { connectorId: 'logto', connectorData: {} },
+          interactionStorage
+        )
+      ).resolves.toHaveProperty('key', 'social');
+    });
+  });
+
   it('username password user not found', async () => {
     findUserByIdentifier.mockResolvedValueOnce(null);
 
@@ -278,5 +310,35 @@ describe('identifier verification', () => {
     await expect(
       identifierPayloadVerification(baseCtx, tenant, identifierPayload, interactionRecord)
     ).rejects.toMatchError(new RequestError('session.connector_session_not_found'));
+  });
+
+  const reportFailedPassword = async (identity: { email: string } | { username: string }) => {
+    const reportActivity = jest.spyOn(tenant.sentinel, 'reportActivity');
+    findUserByIdentifier.mockResolvedValueOnce(null);
+    verifyUserPassword.mockRejectedValueOnce(new RequestError('session.invalid_credentials'));
+
+    await expect(
+      identifierPayloadVerification(
+        baseCtx,
+        tenant,
+        { ...identity, password: 'password' },
+        interactionStorage
+      )
+    ).rejects.toMatchError(new RequestError('session.invalid_credentials'));
+
+    return reportActivity.mock.calls.at(-1)?.[0].targetHash;
+  };
+
+  it('shares one sentinel target across email casing', async () => {
+    const target = await reportFailedPassword({ email: 'A@b.com' });
+
+    expect(target).toEqual(expect.any(String));
+    await expect(reportFailedPassword({ email: 'a@b.com' })).resolves.toBe(target);
+  });
+
+  it('keeps username casing apart under the case-sensitive policy', async () => {
+    const target = await reportFailedPassword({ username: 'Alice' });
+
+    await expect(reportFailedPassword({ username: 'alice' })).resolves.not.toBe(target);
   });
 });

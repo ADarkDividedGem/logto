@@ -11,7 +11,7 @@ import type Queries from '#src/tenants/Queries.js';
 import { MockTenant, type Partial2 } from '#src/test-utils/tenant.js';
 import { createRequester } from '#src/utils/test-utils.js';
 
-import { transpileUserProfileResponse } from '../../utils/user.js';
+import { transpileAdminUserProfileResponse } from '../../utils/user.js';
 
 const { jest } = import.meta;
 
@@ -117,7 +117,9 @@ describe('adminUserRoutes', () => {
     const response = await userRequest.get('/users').send({ search });
     expect(response.status).toEqual(200);
     expect(response.body).toEqual(
-      filterUsersWithSearch(mockUserList, search).map((user) => transpileUserProfileResponse(user))
+      filterUsersWithSearch(mockUserList, search).map((user) =>
+        transpileAdminUserProfileResponse(user)
+      )
     );
     expect(response.header).toHaveProperty(
       'total-number',
@@ -138,7 +140,7 @@ describe('adminUserRoutes', () => {
     });
 
     expect(response.status).toEqual(200);
-    expect(response.body).toEqual([transpileUserProfileResponse(mockUser)]);
+    expect(response.body).toEqual([transpileAdminUserProfileResponse(mockUser)]);
     expect(response.header).toHaveProperty('total-number', '1');
     expect(mockedQueries.users.countUsers).toHaveBeenCalledWith(
       expect.objectContaining({ identity })
@@ -163,7 +165,7 @@ describe('adminUserRoutes', () => {
     });
 
     expect(response.status).toEqual(200);
-    expect(response.body).toEqual([transpileUserProfileResponse(mockUser)]);
+    expect(response.body).toEqual([transpileAdminUserProfileResponse(mockUser)]);
     expect(mockedQueries.users.countUsers).toHaveBeenCalledWith(
       expect.objectContaining({ identity })
     );

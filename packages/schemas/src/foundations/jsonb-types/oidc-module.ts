@@ -102,7 +102,60 @@ export enum CustomClientMetadataKey {
    * When exceeded, old sessions should be revoked according to server policy.
    */
   MaxAllowedGrants = 'maxAllowedGrants',
+  /**
+   * How a confidential application (traditional web or machine-to-machine) proves itself at the
+   * token, revocation, introspection and pushed authorization request endpoints.
+   *
+   * With `private_key_jwt` the application signs an assertion with its own key, its client secret is
+   * refused, PKCE becomes required, and {@link ApplicationJwks} must hold the public key.
+   *
+   * Defaults to `client_secret_basic`.
+   */
+  ApplicationAuthMethod = 'applicationAuthMethod',
+  /** The public keys that verify the `private_key_jwt` assertions of the application. */
+  ApplicationJwks = 'applicationJwks',
+  /**
+   * Refuse an authorization request that was not pushed first (RFC 9126).
+   *
+   * Defaults to `false`.
+   */
+  PushedAuthorizationRequired = 'pushedAuthorizationRequired',
 }
+
+export enum ApplicationAuthMethod {
+  ClientSecretBasic = 'client_secret_basic',
+  PrivateKeyJwt = 'private_key_jwt',
+}
+
+/** Public members only, so that a private key uploaded by mistake is refused and never stored. */
+const applicationPublicJwkGuard = z.discriminatedUnion('kty', [
+  z
+    .object({
+      kty: z.literal('EC'),
+      crv: z.enum(['P-256', 'P-384', 'P-521']),
+      x: z.string().min(1),
+      y: z.string().min(1),
+      kid: z.string().min(1).optional(),
+      use: z.literal('sig').optional(),
+      alg: z.enum(['ES256', 'ES384', 'ES512']).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kty: z.literal('RSA'),
+      // At least 2048 bits
+      n: z.string().min(342),
+      e: z.string().min(1),
+      kid: z.string().min(1).optional(),
+      use: z.literal('sig').optional(),
+      alg: z.enum(['RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512']).optional(),
+    })
+    .strict(),
+]);
+
+export const applicationJwksGuard = z
+  .object({ keys: applicationPublicJwkGuard.array().min(1).max(5) })
+  .strict();
 
 /**
  * The application APIs validate `customClientMetadata` with `.strict()` (see `applicationCreateGuard`),
@@ -125,6 +178,9 @@ export const customClientMetadataGuard = z.object({
   [CustomClientMetadataKey.AllowTokenExchange]: z.boolean().optional(),
   [CustomClientMetadataKey.IsDeviceFlow]: z.boolean().optional(),
   [CustomClientMetadataKey.MaxAllowedGrants]: z.number().int().positive().optional(),
+  [CustomClientMetadataKey.ApplicationAuthMethod]: z.nativeEnum(ApplicationAuthMethod).optional(),
+  [CustomClientMetadataKey.ApplicationJwks]: applicationJwksGuard.optional(),
+  [CustomClientMetadataKey.PushedAuthorizationRequired]: z.boolean().optional(),
 } satisfies Record<CustomClientMetadataKey, z.ZodType>);
 
 /**

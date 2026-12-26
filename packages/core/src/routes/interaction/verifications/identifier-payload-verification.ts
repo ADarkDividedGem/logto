@@ -7,6 +7,8 @@ import {
   SentinelActivityTargetType,
   SentinelDecision,
   SentinelActivityAction,
+  SignInIdentifier,
+  type VerificationIdentifier,
 } from '@logto/schemas';
 import { type Optional, isKeyInObject } from '@silverhand/essentials';
 import { sha256 } from 'hash-wasm';
@@ -15,6 +17,7 @@ import RequestError from '#src/errors/RequestError/index.js';
 import { verifySsoOnlyEmailIdentifier } from '#src/libraries/verification-helpers/single-sign-on-guard.js';
 import { verifySocialIdentity } from '#src/libraries/verification-helpers/social-verification.js';
 import type { WithLogContext } from '#src/middleware/koa-audit-log.js';
+import { resolveLockoutTarget } from '#src/routes/experience/classes/libraries/sentinel-guard.js';
 import type TenantContext from '#src/tenants/TenantContext.js';
 import assertThat from '#src/utils/assert-that.js';
 import { i18next } from '#src/utils/i18n.js';
@@ -36,6 +39,7 @@ import {
   isPasswordIdentifier,
   isSocialIdentifier,
 } from '../utils/index.js';
+import { verifyCaptchaSettings } from '../utils/sign-in-experience-validation.js';
 import { verifyIdentifierByVerificationCode } from '../utils/verification-code-validation.js';
 
 const verifyPasswordIdentifier = async (
@@ -194,10 +198,14 @@ const getActionByPayload = (payload: IdentifierPayload): Optional<SentinelActivi
   }
 };
 
-const getUserIdentifier = (payload: IdentifierPayload): Optional<string> => {
-  for (const key of ['username', 'email', 'phone'] as const) {
-    if (isKeyInObject(payload, key)) {
-      return String(payload[key]);
+const getUserIdentifier = (payload: IdentifierPayload): Optional<VerificationIdentifier> => {
+  for (const type of [
+    SignInIdentifier.Username,
+    SignInIdentifier.Email,
+    SignInIdentifier.Phone,
+  ] as const) {
+    if (isKeyInObject(payload, type)) {
+      return { type, value: String(payload[type]) };
     }
   }
 };
@@ -234,6 +242,12 @@ const verifyIdentifierPayload: typeof identifierPayloadVerification = async (
 ) => {
   const action = getActionByPayload(identifierPayload);
   const identifier = getUserIdentifier(identifierPayload);
+
+  // Before the sentinel, so a refusal doesn't count as a failed attempt
+  if (action) {
+    verifyCaptchaSettings(interactionStorage.identifiers, ctx.signInExperience);
+  }
+
   const verificationPromise = identifierPayloadVerification(
     ctx,
     tenant,
@@ -257,7 +271,7 @@ const verifyIdentifierPayload: typeof identifierPayloadVerification = async (
 
   const [decision, decisionExpiresAt] = await tenant.sentinel.reportActivity({
     targetType: SentinelActivityTargetType.User,
-    targetHash: await sha256(identifier),
+    targetHash: await sha256(await resolveLockoutTarget(tenant.queries, identifier)),
     action,
     actionResult,
     payload: { event: interactionStorage.event }, // Maybe also include the session data?

@@ -54,6 +54,7 @@ import SignInVerificationMethods from './pages/SignInVerificationMethods';
 import SingleSignOnConnectors from './pages/SingleSignOnConnectors';
 import SingleSignOnEmail from './pages/SingleSignOnEmail';
 import SingleSignOnLanding from './pages/SingleSignOnLanding';
+import SocialEmailVerification from './pages/SocialEmailVerification';
 import SocialLanding from './pages/SocialLanding';
 import SocialLinkAccount from './pages/SocialLinkAccount';
 import SocialSignInWebCallback from './pages/SocialSignInWebCallback';
@@ -267,6 +268,7 @@ const App = () => {
                       <Route path="social">
                         <Route path="link/:connectorId" element={<SocialLinkAccount />} />
                         <Route path="landing/:connectorId" element={<SocialLanding />} />
+                        <Route path="verify-email" element={<SocialEmailVerification />} />
                       </Route>
 
                       {/* Consent */}

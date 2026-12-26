@@ -5,7 +5,12 @@ import { createMockUtils, pickDefault } from '@logto/shared/esm';
 import { removeUndefinedKeys } from '@silverhand/essentials';
 import { StatementTimeoutError } from '@silverhand/slonik';
 
-import { mockSignInExperience, mockUser, mockUserResponse } from '#src/__mocks__/index.js';
+import {
+  mockAdminUserResponse,
+  mockSignInExperience,
+  mockUser,
+  mockUserResponse,
+} from '#src/__mocks__/index.js';
 import { EnvSet } from '#src/env-set/index.js';
 import RequestError from '#src/errors/RequestError/index.js';
 import { type InsertUserResult } from '#src/libraries/user.js';
@@ -117,7 +122,7 @@ describe('adminUserRoutes', () => {
   it('GET /users/:userId', async () => {
     const response = await userRequest.get('/users/foo');
     expect(response.status).toEqual(200);
-    expect(response.body).toEqual(mockUserResponse);
+    expect(response.body).toEqual(mockAdminUserResponse);
   });
 
   it('GET /users/:userId should not include passwordDigest/passwordAlgorithm by default', async () => {
@@ -144,12 +149,13 @@ describe('adminUserRoutes', () => {
       .post('/users')
       .send({ primaryEmail, primaryPhone, username, password, name });
     expect(response.status).toEqual(200);
-    expect(response.body).toEqual({
+    expect(response.body).toMatchObject({
       ...mockUserResponse,
       id: 'fooId',
       username,
       name,
     });
+    expect(response.body).toHaveProperty('passwordUpdatedAt');
 
     const [insertedUser] = usersLibraries.insertUser.mock.calls[0] as [CreateUser];
     expect(insertedUser.passwordUpdatedAt).toBeDefined();
@@ -487,9 +493,8 @@ describe('adminUserRoutes', () => {
     expect(typeof passwordCall?.[1].passwordUpdatedAt).toBe('number');
     expect(passwordCall?.[1].isPasswordExpired).toBe(false);
     expect(response.status).toEqual(200);
-    expect(response.body).toEqual({
-      ...mockUserResponse,
-    });
+    expect(response.body).toMatchObject(mockUserResponse);
+    expect(response.body).toHaveProperty('passwordUpdatedAt');
   });
 
   it('PATCH /users/:userId/password/expiration', async () => {
@@ -611,7 +616,7 @@ describe('adminUserRoutes', () => {
     expect(signOutUser).toHaveBeenCalledWith(mockedUserId);
     expect(response.status).toEqual(200);
     expect(response.body).toEqual({
-      ...mockUserResponse,
+      ...mockAdminUserResponse,
       isSuspended: true,
     });
   });

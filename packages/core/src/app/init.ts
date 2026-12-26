@@ -14,6 +14,7 @@ import { nanoid } from 'nanoid';
 import { EnvSet } from '#src/env-set/index.js';
 import { TenantNotFoundError, tenantPool } from '#src/tenants/index.js';
 import { getConsoleLogFromContext } from '#src/utils/console.js';
+import { writeJsonLog } from '#src/utils/json-log.js';
 import { buildAppInsightsTelemetry } from '#src/utils/request.js';
 import { getTenantId } from '#src/utils/tenant.js';
 
@@ -43,6 +44,25 @@ export const closeHttp2Sessions = (server: http.Server | http2.Http2SecureServer
   }
 };
 
+/** One line a request, with the path alone: a query string can hold an authorization code or a token. */
+const jsonRequestLog = async (ctx: Koa.Context, next: Koa.Next, requestId: string) => {
+  const start = Date.now();
+  const { method, path: requestPath } = ctx;
+
+  try {
+    await next();
+  } finally {
+    writeJsonLog('info', {
+      kind: 'request',
+      requestId,
+      method,
+      path: requestPath,
+      status: ctx.status,
+      durationMs: Date.now() - start,
+    });
+  }
+};
+
 /** Start the core and admin servers, and return them so shutdown can close them. */
 export default async function initApp(
   app: Koa
@@ -52,6 +72,13 @@ export default async function initApp(
     const consoleLog = new ConsoleLog(chalk.blue(requestId));
     ctx.requestId = requestId;
     ctx.console = consoleLog;
+
+    if (EnvSet.values.isJsonLogEnabled) {
+      await jsonRequestLog(ctx, next, requestId);
+      ctx.set('Logto-Core-Request-Id', requestId);
+
+      return;
+    }
 
     await koaLogger({
       transporter: (string, [, _, requestPath]) => {

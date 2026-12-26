@@ -1,4 +1,4 @@
-import { emailRegEx, PasswordPolicyChecker, usernameRegEx } from '@logto/core-kit';
+import { emailRegEx, usernameRegEx } from '@logto/core-kit';
 import { userInfoSelectFields, jsonObjectGuard } from '@logto/schemas';
 import { condArray, conditional, pick } from '@silverhand/essentials';
 import { literal, object, string } from 'zod';
@@ -9,6 +9,7 @@ import koaGuard from '#src/middleware/koa-guard.js';
 import assertThat from '#src/utils/assert-that.js';
 
 import type { RouterInitArgs } from '../routes/types.js';
+import { createPasswordPolicyChecker } from '../utils/password-policy-checker.js';
 import { checkPasswordPolicyForUser } from '../utils/password.js';
 import { assertUsernameAllowed } from '../utils/user.js';
 
@@ -149,7 +150,7 @@ export default function userRoutes<T extends AuthedMeRouter>(
         findDefaultSignInExperience(),
         ...condArray(user.passwordEncrypted && [checkVerificationStatus(userId, null)]),
       ]);
-      const passwordPolicyChecker = new PasswordPolicyChecker(signInExperience.passwordPolicy);
+      const passwordPolicyChecker = createPasswordPolicyChecker(signInExperience.passwordPolicy);
       const issues = await checkPasswordPolicyForUser(passwordPolicyChecker, password, user);
 
       if (issues.length > 0) {

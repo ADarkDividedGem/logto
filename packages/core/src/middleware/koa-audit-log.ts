@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import type { LogContextPayload, LogKey } from '@logto/schemas';
 import { LogResult } from '@logto/schemas';
 import { generateStandardId } from '@logto/shared';
@@ -6,15 +8,35 @@ import type { Context, MiddlewareType } from 'koa';
 import type { IRouterParamContext } from 'koa-router';
 import { UAParser } from 'ua-parser-js';
 
+import { EnvSet } from '#src/env-set/index.js';
 import RequestError from '#src/errors/RequestError/index.js';
 import type Queries from '#src/tenants/Queries.js';
 import { getInjectedHeaderValues } from '#src/utils/injected-header-mapping.js';
+import { type JsonLogFields, writeJsonLog } from '#src/utils/json-log.js';
 import { sanitizeError } from '#src/utils/sanitize-error.js';
 import { sanitizeLogContextPayload } from '#src/utils/sensitive-data.js';
 import { isRecord } from '#src/utils/type.js';
 
 const removeUndefinedKeys = (object: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(object).filter(([, value]) => value !== undefined));
+
+/** Ties the events of one session together without its ID, which is what the browser's cookie holds. */
+const toSessionFingerprint = (sessionId?: string) =>
+  sessionId && createHash('sha256').update(sessionId).digest('hex').slice(0, 16);
+
+const optionalString = (value: unknown) => (typeof value === 'string' ? value : undefined);
+
+/** What an audit event says on the console. Never its payload, which can hold a person's address. */
+const toAuditLogFields = (payload: LogContextPayload, requestId: unknown): JsonLogFields => ({
+  kind: 'audit',
+  requestId: optionalString(requestId),
+  event: payload.key,
+  result: payload.result,
+  code: isRecord(payload.error) ? optionalString(payload.error.code) : undefined,
+  userId: payload.userId,
+  applicationId: payload.applicationId,
+  session: toSessionFingerprint(payload.sessionId),
+});
 
 export class LogEntry {
   payload: LogContextPayload;
@@ -204,6 +226,12 @@ export default function koaAuditLog<StateT, ContextT extends IRouterParamContext
         ...conditional(userAgentParsed && { userAgentParsed }),
         ...conditional(signInContext && { signInContext }),
       });
+
+      if (EnvSet.values.isJsonLogEnabled) {
+        for (const { payload } of entries) {
+          writeJsonLog('info', toAuditLogFields(payload, Reflect.get(ctx, 'requestId')));
+        }
+      }
 
       await Promise.all(
         entries.map(async ({ payload, includeRequestIp, idempotencyKey }) => {

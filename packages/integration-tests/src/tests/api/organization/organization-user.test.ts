@@ -1,11 +1,17 @@
 import assert from 'node:assert';
 
+import { type UserProfileResponse } from '@logto/schemas';
+import { removeUndefinedKeys } from '@silverhand/essentials';
 import { HTTPError } from 'ky';
 
 import { assignUsersToRole, createRole, deleteRole } from '#src/api/role.js';
 import { OrganizationApiTest } from '#src/helpers/organization.js';
 import { UserApiTest } from '#src/helpers/user.js';
 import { generatePassword, generateTestName } from '#src/utils.js';
+
+/** The user routes return `passwordUpdatedAt`, and the member list of an organization does not. */
+const asMember = (user: UserProfileResponse) =>
+  removeUndefinedKeys({ ...user, passwordUpdatedAt: undefined });
 
 describe('organization user APIs', () => {
   describe('organization get users', () => {
@@ -60,7 +66,7 @@ describe('organization user APIs', () => {
       });
       expect(users).toHaveLength(1);
       // `hasPassword` is part of `createdUser` and of the response alike
-      expect(users[0]).toMatchObject(createdUser);
+      expect(users[0]).toMatchObject(asMember(createdUser));
       expect(users[0]!.hasPassword).toBe(false);
     });
 
@@ -94,7 +100,7 @@ describe('organization user APIs', () => {
         q: user.username!,
       });
       expect(usersWithRoles).toHaveLength(1);
-      expect(usersWithRoles[0]).toMatchObject(user);
+      expect(usersWithRoles[0]).toMatchObject(asMember(user));
       expect(usersWithRoles[0]!.organizationRoles).toHaveLength(2);
       expect(usersWithRoles[0]!.organizationRoles).toEqual(
         expect.arrayContaining(roles.map(({ id }) => expect.objectContaining({ id })))

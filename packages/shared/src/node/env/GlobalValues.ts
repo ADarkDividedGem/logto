@@ -319,6 +319,21 @@ export default class GlobalValues {
   public readonly isCaseSensitiveUsername = yes(getEnv('CASE_SENSITIVE_USERNAME', 'true'));
 
   /**
+   * A file of leaked or common passwords, one a line. When it is set, the password policy looks
+   * leaked passwords up in it instead of asking Have I Been Pwned.
+   *
+   * @optional
+   */
+  public readonly passwordListPath = getEnv('PASSWORD_LIST_PATH');
+
+  /**
+   * Whether every line on the console is a JSON object, for a log collector. Audit events are
+   * written there too, without anything that names a person but the user ID, and requests are
+   * written without their query string.
+   */
+  public readonly isJsonLogEnabled = getEnv('LOG_FORMAT') === 'json';
+
+  /**
    * The API key for status endpoint protection. If it's set, requests to the status endpoint may
    * supply the key in the header for receiving response with additional details.
    *

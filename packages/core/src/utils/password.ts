@@ -10,6 +10,7 @@ import assertThat from '#src/utils/assert-that.js';
 
 import passwordEncryptionWorker from '../workers/password-encryption-worker.js';
 
+import { isNativeArgon2Available, nativeArgon2iEncrypt } from './argon2.js';
 import { executeFirebaseScryptHash } from './firebase-scrypt.js';
 import { safeParseJson } from './json.js';
 import { executeShaCryptHash, isShaCryptAlgorithm, parseShaCryptDigest } from './sha-crypt.js';
@@ -218,6 +219,10 @@ export const encryptPassword = async (
     method === UsersPasswordEncryptionMethod.Argon2i,
     new RequestError({ code: 'password.unsupported_encryption_method', method })
   );
+
+  if (isNativeArgon2Available) {
+    return nativeArgon2iEncrypt(password);
+  }
 
   // Encrypt password with Argon2i encryption method in a separate worker thread
   const result: unknown = await passwordEncryptionWorker.run(password);

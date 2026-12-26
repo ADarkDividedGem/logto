@@ -13,7 +13,7 @@ import { mockUser } from '#src/__mocks__/user.js';
 import RequestError from '#src/errors/RequestError/index.js';
 
 const { jest } = import.meta;
-const { mockEsm } = createMockUtils(jest);
+const { mockEsm, mockEsmWithActual } = createMockUtils(jest);
 
 mockEsm('hash-wasm', () => ({
   argon2Verify: jest.fn(async ({ password }: { password: string }) => {
@@ -35,12 +35,17 @@ mockEsm('hash-wasm', () => ({
   }),
 }));
 
+await mockEsmWithActual('#src/utils/argon2.js', () => ({
+  argon2Verify: jest.fn(async (password: string) => password === 'password'),
+}));
+
 mockEsm('#src/utils/password.js', () => ({
   encryptPassword: jest.fn().mockResolvedValue('argon2:xxx'),
   legacyVerify: jest.fn().mockResolvedValue(true),
 }));
 
-const { argon2Verify, bcryptVerify } = await import('hash-wasm');
+const { bcryptVerify } = await import('hash-wasm');
+const { argon2Verify } = await import('#src/utils/argon2.js');
 
 const { MockQueries } = await import('#src/test-utils/tenant.js');
 const { createUserLibrary } = await import('./user.js');
@@ -120,10 +125,7 @@ describe('verifyUserPassword()', () => {
       await expect(verifyUserPassword(null, 'password')).rejects.toThrowError(
         new RequestError({ code: 'session.invalid_credentials', status: 422 })
       );
-      expect(argon2Verify).toHaveBeenCalledWith({
-        password: 'password',
-        hash: decoyArgon2Hash,
-      });
+      expect(argon2Verify).toHaveBeenCalledWith('password', decoyArgon2Hash);
     });
 
     it('rejects with invalid credentials when user has no password configured', async () => {
@@ -136,10 +138,7 @@ describe('verifyUserPassword()', () => {
       await expect(verifyUserPassword(userWithoutPassword, 'password')).rejects.toThrowError(
         new RequestError({ code: 'session.invalid_credentials', status: 422 })
       );
-      expect(argon2Verify).toHaveBeenCalledWith({
-        password: 'password',
-        hash: decoyArgon2Hash,
-      });
+      expect(argon2Verify).toHaveBeenCalledWith('password', decoyArgon2Hash);
     });
   });
 
@@ -153,9 +152,7 @@ describe('verifyUserPassword()', () => {
         new RequestError({ code: 'session.invalid_credentials', status: 422 })
       );
       expect(argon2Verify).toHaveBeenCalledTimes(1);
-      expect(argon2Verify).not.toHaveBeenCalledWith(
-        expect.objectContaining({ hash: decoyArgon2Hash })
-      );
+      expect(argon2Verify).not.toHaveBeenCalledWith(expect.anything(), decoyArgon2Hash);
     });
   });
 
@@ -194,9 +191,7 @@ describe('verifyUserPassword()', () => {
         new RequestError({ code: 'session.invalid_credentials', status: 422 })
       );
       expect(argon2Verify).toHaveBeenCalledTimes(1);
-      expect(argon2Verify).not.toHaveBeenCalledWith(
-        expect.objectContaining({ hash: decoyArgon2Hash })
-      );
+      expect(argon2Verify).not.toHaveBeenCalledWith(expect.anything(), decoyArgon2Hash);
     });
   });
 
@@ -214,10 +209,7 @@ describe('verifyUserPassword()', () => {
       await expect(verifyUserPassword(user, 'wrong')).rejects.toThrowError(
         new RequestError({ code: 'session.invalid_credentials', status: 422 })
       );
-      expect(argon2Verify).toHaveBeenCalledWith({
-        password: 'wrong',
-        hash: decoyArgon2Hash,
-      });
+      expect(argon2Verify).toHaveBeenCalledWith('wrong', decoyArgon2Hash);
     });
   });
 
@@ -235,10 +227,7 @@ describe('verifyUserPassword()', () => {
       await expect(verifyUserPassword(user, 'wrong')).rejects.toThrowError(
         new RequestError({ code: 'session.invalid_credentials', status: 422 })
       );
-      expect(argon2Verify).toHaveBeenCalledWith({
-        password: 'wrong',
-        hash: decoyArgon2Hash,
-      });
+      expect(argon2Verify).toHaveBeenCalledWith('wrong', decoyArgon2Hash);
     });
   });
 
@@ -256,10 +245,7 @@ describe('verifyUserPassword()', () => {
       await expect(verifyUserPassword(user, 'wrong')).rejects.toThrowError(
         new RequestError({ code: 'session.invalid_credentials', status: 422 })
       );
-      expect(argon2Verify).toHaveBeenCalledWith({
-        password: 'wrong',
-        hash: decoyArgon2Hash,
-      });
+      expect(argon2Verify).toHaveBeenCalledWith('wrong', decoyArgon2Hash);
     });
   });
 

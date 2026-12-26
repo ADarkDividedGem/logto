@@ -20,10 +20,11 @@ import {
   Theme,
 } from '@logto/schemas';
 import { condArray, conditional, removeUndefinedKeys, trySafe } from '@silverhand/essentials';
-import { type AllClientMetadata, type ClientAuthMethod, errors } from 'oidc-provider';
+import { type AllClientMetadata, errors } from 'oidc-provider';
 
 import type { EnvSet } from '#src/env-set/index.js';
 
+import { getApplicationAuthMetadata } from './application-auth.js';
 import { getEffectivePort } from './redirect-uri/utils.js';
 
 /**
@@ -39,7 +40,14 @@ import { getEffectivePort } from './redirect-uri/utils.js';
 export const getConstantClientMetadata = (
   envSet: EnvSet,
   type: ApplicationType,
-  options?: Pick<CustomClientMetadata, 'allowTokenExchange' | 'isDeviceFlow'>
+  options?: Pick<
+    CustomClientMetadata,
+    | 'allowTokenExchange'
+    | 'isDeviceFlow'
+    | 'applicationAuthMethod'
+    | 'applicationJwks'
+    | 'pushedAuthorizationRequired'
+  >
 ): AllClientMetadata => {
   const { jwkSigningAlg } = envSet.oidc;
 
@@ -48,18 +56,9 @@ export const getConstantClientMetadata = (
   const applicationType: AllClientMetadata['application_type'] =
     type === ApplicationType.Native ? 'native' : 'web';
 
-  /**
-   * Native and SPA clients are public clients, so they do not authenticate at the token endpoint.
-   * Traditional web apps and M2M apps are confidential clients and use client secret based auth.
-   */
-  const tokenEndpointAuthMethod: ClientAuthMethod =
-    type === ApplicationType.Native || type === ApplicationType.SPA
-      ? 'none'
-      : 'client_secret_basic';
-
   const constantMetadata = {
     application_type: applicationType,
-    token_endpoint_auth_method: tokenEndpointAuthMethod,
+    ...getApplicationAuthMetadata(type, options),
     // https://www.scottbrady91.com/jose/jwts-which-signing-algorithm-should-i-use
     authorization_signed_response_alg: jwkSigningAlg,
     userinfo_signed_response_alg: jwkSigningAlg,

@@ -12,6 +12,7 @@ const mockEmailBlockedHandler = jest.fn();
 const mockMissingPasskeyHandler = jest.fn();
 const mockTrustedDeviceOptInHandler = jest.fn();
 const mockRegistrationDeniedHandler = jest.fn();
+const mockSocialEmailVerificationHandler = jest.fn();
 
 /**
  * Stable marker objects so that the memoized result of the hook under test only changes when one
@@ -34,6 +35,9 @@ const mockTrustedDeviceOptInHandlers: ErrorHandlers = {
 };
 const mockRegistrationDeniedHandlers: ErrorHandlers = {
   'action.registration_denied': mockRegistrationDeniedHandler,
+};
+const mockSocialEmailVerificationHandlers: ErrorHandlers = {
+  'session.social_email_verification_required': mockSocialEmailVerificationHandler,
 };
 
 const mockUseRequiredProfileErrorHandler = jest.fn<ErrorHandlers, unknown[]>(
@@ -88,6 +92,11 @@ jest.mock('./use-registration-denied-error-handler', () => ({
   default: (...args: unknown[]) => mockUseRegistrationDeniedErrorHandler(...args),
 }));
 
+jest.mock('./use-social-email-verification-error-handler', () => ({
+  __esModule: true,
+  default: () => mockSocialEmailVerificationHandlers,
+}));
+
 describe('useSubmitInteractionErrorHandler', () => {
   afterEach(() => {
     jest.clearAllMocks();
@@ -129,11 +138,15 @@ describe('useSubmitInteractionErrorHandler', () => {
       mockTrustedDeviceOptInHandler
     );
     expect(result.current['action.registration_denied']).toBe(mockRegistrationDeniedHandler);
+    expect(result.current['session.social_email_verification_required']).toBe(
+      mockSocialEmailVerificationHandler
+    );
     expect(typeof result.current['session.step_up.require_verification']).toBe('function');
     expect(new Set(Object.keys(result.current))).toEqual(
       new Set([
         'action.registration_denied',
         'session.email_blocklist.email_not_allowed',
+        'session.social_email_verification_required',
         'session.step_up.require_verification',
         'session.trusted_device_suggest_opt_in',
         'user.missing_mfa',

@@ -30,14 +30,24 @@ import type TenantContext from '#src/tenants/TenantContext.js';
 import { getTenantId } from '#src/utils/tenant.js';
 
 import { type WithInteractionHooksContext } from '../middleware/koa-interaction-hooks.js';
+import { type WithInteractionSieContext } from '../middleware/koa-interaction-sie.js';
 import type {
   VerifiedInteractionResult,
   VerifiedRegisterInteractionResult,
   VerifiedSignInInteractionResult,
 } from '../types/index.js';
 import { clearInteractionStorage } from '../utils/interaction.js';
+import {
+  verifyCaptchaSettings,
+  verifyNewPrimaryEmail,
+} from '../utils/sign-in-experience-validation.js';
 
 import { hasUpdatedProfile, parseUserProfile } from './helpers.js';
+
+type SubmitInteractionContext = WithLogContext &
+  WithInteractionDetailsContext &
+  WithInteractionHooksContext &
+  Pick<WithInteractionSieContext, 'signInExperience'>;
 
 const parseBindMfas = ({
   bindMfas,
@@ -89,7 +99,7 @@ const getInitialUserRoles = (
 // eslint-disable-next-line complexity -- @simeng refactor me
 async function handleSubmitRegister(
   interaction: VerifiedRegisterInteractionResult,
-  ctx: WithLogContext & WithInteractionDetailsContext & WithInteractionHooksContext,
+  ctx: SubmitInteractionContext,
   tenantContext: TenantContext,
   log?: LogEntry
 ) {
@@ -107,6 +117,7 @@ async function handleSubmitRegister(
   const { pendingAccountId, mfaSkipped } = interaction;
   const id = pendingAccountId ?? (await generateUserId());
   const userProfile = await parseUserProfile(tenantContext, interaction);
+  await verifyNewPrimaryEmail(userProfile.primaryEmail, ctx.signInExperience);
   const mfaVerifications = parseBindMfas(interaction);
 
   const { client_id } = ctx.interactionDetails.params;
@@ -218,7 +229,7 @@ async function handleSubmitRegister(
 
 async function handleSubmitSignIn(
   interaction: VerifiedSignInInteractionResult,
-  ctx: WithLogContext & WithInteractionDetailsContext & WithInteractionHooksContext,
+  ctx: SubmitInteractionContext,
   tenantContext: TenantContext,
   log?: LogEntry
 ) {
@@ -230,6 +241,7 @@ async function handleSubmitSignIn(
 
   const user = await findUserById(accountId);
   const updateUserProfile = await parseUserProfile(tenantContext, interaction, user);
+  await verifyNewPrimaryEmail(updateUserProfile.primaryEmail, ctx.signInExperience);
   const mfaVerifications = parseBindMfas(interaction);
   const { mfaSkipped } = interaction;
 
@@ -270,13 +282,15 @@ async function handleSubmitSignIn(
 
 export default async function submitInteraction(
   interaction: VerifiedInteractionResult,
-  ctx: WithLogContext & WithInteractionDetailsContext & WithInteractionHooksContext,
+  ctx: SubmitInteractionContext,
   tenantContext: TenantContext,
   log?: LogEntry
 ) {
   const { provider, queries } = tenantContext;
   const { updateUserById } = queries.users;
-  const { event, profile } = interaction;
+  const { event, profile, identifiers } = interaction;
+
+  verifyCaptchaSettings(identifiers, ctx.signInExperience);
 
   if (event === InteractionEvent.Register) {
     return handleSubmitRegister(interaction, ctx, tenantContext, log);

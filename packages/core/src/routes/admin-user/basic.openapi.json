@@ -36,6 +36,9 @@
                     "passwordAlgorithm": {
                       "description": "The algorithm used to hash the password. Present when `includePasswordHash` is truthy and the request has the `all` scope and write access. `null` if the user has no password set."
                     },
+                    "passwordUpdatedAt": {
+                      "description": "When the password of the user was last set, in milliseconds since the epoch. `null` if no password was set, or if it was set before Logto recorded the time."
+                    },
                     "cimdClientId": {
                       "description": "The identifier of the CIMD (client ID metadata document) client from the user's first consent. `null` unless the user's first consent was granted to a CIMD client. Mutually exclusive with `applicationId`."
                     }
